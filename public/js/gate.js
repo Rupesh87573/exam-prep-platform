@@ -1,50 +1,19 @@
-const gatePage = {
-  catalogue:null, activeQuestions:[], answers:{}, mockNumber:null, startedAt:0, timer:null, seconds:0,
-  async init(){
-    if(window.auth && auth.getToken()) { try { await auth.checkSession(); } catch(e) {} }
-    const r=await fetch('/api/gate/catalogue'); const d=await r.json(); if(!d.success)return;
-    this.catalogue=d; this.renderCatalogue();
-    const adminPanel=document.getElementById('gate-admin-panel');
-    if(adminPanel && window.auth && auth.getToken() && window.app && app.user && app.user.role==='admin') adminPanel.hidden=false;
-  },
-  renderCatalogue(){
-    const subjects=document.getElementById('gate-subjects');
-    subjects.innerHTML=this.catalogue.subjects.map(s=>'<article class="gate-card"><b>'+this.escape(s.subject)+'</b><p>'+s.questionCount+' questions available</p><button '+(s.questionCount?'':'disabled')+' onclick="gatePage.openPractice('+JSON.stringify(s.subject).replace(/"/g,'&quot;')+')">Practice questions</button></article>').join('');
-    const mocks=document.getElementById('gate-mocks');
-    mocks.innerHTML=this.catalogue.mocks.map(m=>'<article class="gate-card"><b>Mock Test '+m.number+'</b><p>'+m.questionCount+' questions uploaded</p><button '+(m.questionCount?'':'disabled')+' onclick="gatePage.openMock('+m.number+')">Start mock</button></article>').join('');
-  },
-  escape(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));},
-  async openPractice(subject){
-    if(!auth.getToken()){location.href='/#login';return;}
-    const r=await fetch('/api/gate/practice/'+encodeURIComponent(subject),{headers:{Authorization:'Bearer '+auth.getToken()}});const d=await r.json();
-    if(!d.success){alert(d.message||'Unable to load');return;}this.renderQuestions(d.questions,'Practice: '+subject,false);
-  },
-  async openMock(number){
-    if(!auth.getToken()){location.href='/#login';return;}
-    const r=await fetch('/api/gate/mock/'+number,{headers:{Authorization:'Bearer '+auth.getToken()}});const d=await r.json();
-    if(!d.success){alert(d.message||'Unable to load');return;}if(!d.mock.questions.length){alert('Questions are not uploaded yet.');return;}
-    this.mockNumber=number;this.renderQuestions(d.mock.questions,d.mock.title,true);
-  },
-  renderQuestions(questions,title,isMock){
-    this.activeQuestions=questions;this.answers={};this.startedAt=Date.now();
-    const area=document.getElementById('gate-test-area');area.hidden=false;
-    document.getElementById('gate-test-title').textContent=title;
-    document.getElementById('gate-question-list').innerHTML=questions.map((q,i)=>'<div class="gate-question"><h3>Q'+(i+1)+'. '+this.escape(q.question)+'</h3><small>'+this.escape(q.subject)+' / '+this.escape(q.topic)+' · '+q.marks+' mark(s)</small><div>'+q.options.map((o,j)=>'<label><input type="radio" name="gq'+i+'" value="'+this.escape(o)+'" onchange="gatePage.answers['+JSON.stringify(q.id)+']=this.value"> '+this.escape(o)+'</label>').join('')+'</div></div>').join('');
-    area.scrollIntoView({behavior:'smooth'});
-    document.getElementById('gate-submit').hidden=!isMock;
-  },
-  async submitMock(){
-    if(!confirm('Submit this mock test?'))return;
-    const payload={answers:this.answers,timeTakenSeconds:Math.floor((Date.now()-this.startedAt)/1000)};
-    const r=await fetch('/api/gate/mock/'+this.mockNumber+'/submit',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+auth.getToken()},body:JSON.stringify(payload)});
-    const d=await r.json();if(!d.success){alert(d.message||'Submission failed');return;}
-    alert('Mock '+d.result.mockNumber+' result\nScore: '+d.result.score+'/'+d.result.totalMarks+'\nCorrect: '+d.result.correct+' | Incorrect: '+d.result.incorrect+' | Skipped: '+d.result.skipped);
-    this.init();document.getElementById('gate-test-area').hidden=true;
-  },
-  async importQuestions(){
-    let data;try{data=JSON.parse(document.getElementById('gate-json-import').value);}catch(e){alert('Invalid JSON format');return;}
-    const r=await fetch('/api/gate/admin/questions',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+auth.getToken()},body:JSON.stringify({questions:Array.isArray(data)?data:data.questions})});
-    const d=await r.json();alert(d.success?'Imported '+d.importedCount+' questions':(d.message||'Import failed'));if(d.success){document.getElementById('gate-json-import').value='';this.init();}
-  }
+const gatePage={
+ catalogue:null,activeQuestions:[],answers:{},mockNumber:null,subject:null,topic:null,isMock:false,startedAt:0,timer:null,remaining:10800,
+ async init(){try{if(window.auth&&auth.getToken())await auth.checkSession();}catch(e){}const r=await fetch('/api/gate/catalogue');const d=await r.json();if(!d.success)return;this.catalogue=d;this.renderCatalogue();const p=document.getElementById('gate-admin-panel');if(p&&window.auth&&auth.getToken()&&window.app&&app.user&&app.user.role==='admin')p.hidden=false;},
+ escape(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));},
+ renderCatalogue(){const root=document.getElementById('gate-subjects');root.innerHTML=this.catalogue.subjects.map(s=>'<article class="gate-card"><b>'+this.escape(s.subject)+'</b><p>'+s.chapters.length+' chapters · '+s.questionCount+' questions uploaded</p>'+s.chapters.map(c=>'<div class="gate-chapter"><strong>'+this.escape(c.topic)+'</strong><small>'+c.mcq+'/30 MCQ · '+c.msq+'/10 MSQ · '+c.nat+'/10 NAT</small><small class="'+(c.ready?'gate-ready':'gate-pending')+'">'+(c.ready?'Ready to practise':'Upload remaining questions')+'</small><button '+(!c.ready?'disabled':'')+' onclick="gatePage.openPractice('+JSON.stringify(s.subject)+','+JSON.stringify(c.topic)+')">Start chapter (50)</button></div>').join('')+'</article>').join('')||'<p>Chapter list will appear after admin uploads topic-wise questions.</p>';
+ const mocks=document.getElementById('gate-mocks');mocks.innerHTML=this.catalogue.mocks.map(m=>'<article class="gate-card"><b>Mock Test '+m.number+'</b><p>'+m.questionCount+'/65 questions · 180 minutes · 100 marks</p><small class="'+(m.ready?'gate-ready':'gate-pending')+'">'+(m.ready?'Ready':'Waiting for admin upload')+'</small><button '+(!m.ready?'disabled':'')+' onclick="gatePage.openMock('+m.number+')">Start mock</button></article>').join('');},
+ async openPractice(subject,topic){if(!auth.getToken()){location.href='/#login';return;}const r=await fetch('/api/gate/practice/'+encodeURIComponent(subject)+'?topic='+encodeURIComponent(topic),{headers:{Authorization:'Bearer '+auth.getToken()}});const d=await r.json();if(!d.success){alert(d.message||'Unable to load');return;}this.subject=subject;this.topic=topic;this.renderQuestions(d.questions,'Chapter Practice: '+topic,false);},
+ async openMock(number){if(!auth.getToken()){location.href='/#login';return;}const r=await fetch('/api/gate/mock/'+number,{headers:{Authorization:'Bearer '+auth.getToken()}});const d=await r.json();if(!d.success){alert(d.message||'Unable to load');return;}this.mockNumber=number;this.renderQuestions(d.mock.questions,d.mock.title,true);},
+ renderQuestions(questions,title,isMock){this.stopTimer();this.activeQuestions=questions;this.answers={};this.isMock=isMock;this.startedAt=Date.now();this.remaining=10800;const area=document.getElementById('gate-test-area');area.hidden=false;document.getElementById('gate-test-title').textContent=title;document.getElementById('gate-timer').hidden=!isMock;document.getElementById('gate-question-list').innerHTML=questions.map((q,i)=>{const fmt=q.questionFormat||'MCQ';let input=fmt==='NAT'?'<input class="gate-nat" type="number" step="any" placeholder="Enter numerical answer" onchange="gatePage.answers['+JSON.stringify(q.id)+']=this.value">':q.options.map(o=>'<label><input type="'+(fmt==='MSQ'?'checkbox':'radio')+'" name="gq'+i+'" value="'+this.escape(o)+'" onchange="gatePage.setAnswer('+JSON.stringify(q.id)+',this,'+JSON.stringify(fmt)+')"> '+this.escape(o)+'</label>').join('');return '<div class="gate-question"><h3>Q'+(i+1)+'. '+this.escape(q.question)+'</h3><small>'+this.escape(q.subject)+' / '+this.escape(q.topic)+' · '+fmt+' · '+q.marks+' mark(s)</small><div>'+input+'</div></div>';}).join('');document.getElementById('gate-submit').textContent=isMock?'Submit Mock Test':'Submit Chapter Practice';document.getElementById('gate-submit').hidden=false;document.getElementById('gate-submit').onclick=()=>isMock?this.submitMock(false):this.submitPractice();if(isMock)this.startTimer();area.scrollIntoView({behavior:'smooth'});},
+ setAnswer(id,input,fmt){if(fmt==='MSQ'){const arr=this.answers[id]||[];const next=input.checked?[...arr,input.value]:arr.filter(x=>x!==input.value);this.answers[id]=next;}else this.answers[id]=input.value;},
+ startTimer(){this.updateTimer();this.timer=setInterval(()=>{this.remaining--;this.updateTimer();if(this.remaining<=0){this.stopTimer();alert('Time is over. Your mock is being submitted.');this.submitMock(true);}},1000);},
+ updateTimer(){const el=document.getElementById('gate-timer');if(el)el.textContent='Time left: '+String(Math.floor(this.remaining/3600)).padStart(2,'0')+':'+String(Math.floor(this.remaining%3600/60)).padStart(2,'0')+':'+String(this.remaining%60).padStart(2,'0');},
+ stopTimer(){if(this.timer){clearInterval(this.timer);this.timer=null;}},
+ async submitPractice(){if(!confirm('Submit chapter practice?'))return;const r=await fetch('/api/gate/practice/'+encodeURIComponent(this.subject)+'/submit',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+auth.getToken()},body:JSON.stringify({topic:this.topic,answers:this.answers})});const d=await r.json();if(!d.success){alert(d.message||'Submission failed');return;}this.showResult(d.result,'Chapter practice');},
+ async submitMock(auto){if(!auto&&!confirm('Submit this mock test?'))return;this.stopTimer();const payload={answers:this.answers,timeTakenSeconds:10800-this.remaining};const r=await fetch('/api/gate/mock/'+this.mockNumber+'/submit',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+auth.getToken()},body:JSON.stringify(payload)});const d=await r.json();if(!d.success){alert(d.message||'Submission failed');return;}this.showResult(d.result,'Mock '+d.result.mockNumber);},
+ showResult(result,label){this.stopTimer();const area=document.getElementById('gate-test-area');document.getElementById('gate-question-list').innerHTML='<div class="gate-result"><h3>'+this.escape(label)+' Result</h3><strong>Score: '+result.score+'/'+(result.totalMarks||'50 questions')+'</strong><p>Correct: '+result.correct+' · Incorrect: '+result.incorrect+' · Skipped: '+result.skipped+'</p></div>';document.getElementById('gate-submit').hidden=true;document.getElementById('gate-timer').hidden=true;area.scrollIntoView({behavior:'smooth'});},
+ async importQuestions(){let data;try{data=JSON.parse(document.getElementById('gate-json-import').value);}catch(e){alert('Invalid JSON format');return;}const r=await fetch('/api/gate/admin/questions',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+auth.getToken()},body:JSON.stringify({questions:Array.isArray(data)?data:data.questions})});const d=await r.json();alert(d.success?'Imported '+d.importedCount+' questions':(d.message||'Import failed'));if(d.success){document.getElementById('gate-json-import').value='';this.init();}}
 };
 document.addEventListener('DOMContentLoaded',()=>gatePage.init());
