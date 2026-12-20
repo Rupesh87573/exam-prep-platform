@@ -329,26 +329,3 @@
     padding: 40px;
   }
 }
-
-/* GATE CS 2027 landing section */
-.gate-section{margin:28px 0 48px;padding:54px 28px;border:1px solid #dbeafe;border-radius:22px;background:linear-gradient(135deg,#eff6ff 0%,#f5f3ff 55%,#ecfeff 100%)}
-.gate-heading{max-width:760px;margin:0 auto 30px;text-align:center}
-.gate-heading .section-title{margin:14px 0 10px}
-.gate-heading>p{color:var(--color-text-muted);line-height:1.7}
-.gate-stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:28px 0}
-.gate-stat{background:var(--color-white);border:1px solid #dbeafe;border-radius:14px;padding:18px 12px;text-align:center;display:flex;flex-direction:column;gap:5px}
-.gate-stat strong{color:#4338ca;font-size:26px;font-weight:800}
-.gate-stat span{color:var(--color-text-muted);font-size:13px}
-.gate-subject-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px}
-.gate-subject-card{background:var(--color-white);border:1px solid #e2e8f0;border-radius:14px;padding:18px;min-height:150px;transition:transform .2s ease,box-shadow .2s ease}
-.gate-subject-card:hover{transform:translateY(-3px);box-shadow:var(--shadow-md)}
-.gate-subject-card>span{color:#6366f1;font-size:12px;font-weight:800}
-.gate-subject-card h4{margin:9px 0 7px;font-size:15px;line-height:1.35}
-.gate-subject-card p{color:var(--color-text-muted);font-size:12px;line-height:1.55;margin:0}
-.gate-mock-panel{margin-top:22px;padding:22px;border-radius:16px;background:#111827;color:#fff;display:flex;align-items:center;justify-content:space-between;gap:18px}
-.gate-mock-panel h4{font-size:18px;margin-bottom:6px}
-.gate-mock-panel p{color:#cbd5e1;font-size:13px;margin:0}
-.gate-note{margin:16px 0 0;color:var(--color-text-muted);font-size:12px;line-height:1.6}
-@media(max-width:1000px){.gate-subject-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media(max-width:650px){.gate-section{padding:34px 16px}.gate-stats-grid{grid-template-columns:repeat(2,1fr)}.gate-subject-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.gate-mock-panel{align-items:stretch;flex-direction:column}}
-@media(max-width:390px){.gate-subject-grid{grid-template-columns:1fr}}
