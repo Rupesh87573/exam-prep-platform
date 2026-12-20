@@ -1,6 +1,7 @@
 const gatePage = {
   catalogue:null, activeQuestions:[], answers:{}, mockNumber:null, startedAt:0, timer:null, seconds:0,
   async init(){
+    if(window.auth && auth.getToken()) { try { await auth.checkSession(); } catch(e) {} }
     const r=await fetch('/api/gate/catalogue'); const d=await r.json(); if(!d.success)return;
     this.catalogue=d; this.renderCatalogue();
     const adminPanel=document.getElementById('gate-admin-panel');
