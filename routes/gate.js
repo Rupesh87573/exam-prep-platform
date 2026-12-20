@@ -28,6 +28,22 @@ router.get('/practice/:subject', protect, async (req,res) => {
   } catch(e) { res.status(500).json({success:false,message:'Could not load practice questions'}); }
 });
 
+router.post('/practice/:subject/submit', protect, async (req,res) => {
+  try {
+    const subject=decodeURIComponent(req.params.subject), answers=req.body.answers||{};
+    const questions=await GateQuestion.find({subject,questionType:'practice'}).sort({createdAt:1});
+    if(!questions.length) return res.status(400).json({success:false,message:'No practice questions available'});
+    let correct=0,incorrect=0,skipped=0,score=0;
+    const review=questions.map(q=>{
+      const selected=String(answers[q._id]||'').trim();
+      const isCorrect=!!selected && selected.toLowerCase()===q.answer.trim().toLowerCase();
+      if(!selected) skipped++; else if(isCorrect){correct++;score+=q.marks;} else {incorrect++;score-=q.negativeMarks;}
+      return {id:q._id,question:q.question,options:q.options,selected,answer:q.answer,explanation:q.explanation,isCorrect};
+    });
+    res.json({success:true,result:{score:Math.round(score*100)/100,totalQuestions:questions.length,correct,incorrect,skipped,review}});
+  } catch(e){res.status(500).json({success:false,message:'Could not grade practice set'});}
+});
+
 router.get('/mock/:number', protect, async (req,res) => {
   try {
     const number = Number(req.params.number);
