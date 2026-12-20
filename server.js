@@ -77,6 +77,7 @@ app.use('/api/mocktests', require('./routes/mocktests'));
 app.use('/api/results', require('./routes/results'));
 app.use('/api/payments', require('./routes/payments'));
 app.use('/api/admin', require('./routes/admin'));
+app.use('/api/gate', require('./routes/gate'));
 
 // Fallback for SPA Routing: serve index.html for undefined requests
 app.get('*', (req, res) => {
